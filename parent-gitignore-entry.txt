@@ -1,0 +1,5 @@
+# Add this line to the parent directory's .gitignore file
+# (at /Users/chrismckenna/development/AmericanSigncrafters/.gitignore)
+
+netsuite-mcp/
+netsuite-mcp-v3/

@@ -4,6 +4,7 @@ import { FastMCP } from 'fastmcp';
 import { z } from 'zod';
 import dotenv from 'dotenv';
 import { SuiteQLClient } from './suiteql-client.js';
+import { NetSuiteRestClient } from './rest-api-client.js';
 
 // Load environment variables
 dotenv.config();
@@ -27,8 +28,16 @@ if (missingEnvVars.length > 0) {
   process.exit(1);
 }
 
-// Initialize NetSuite client
+// Initialize NetSuite clients
 const netsuiteClient = new SuiteQLClient({
+  accountId: process.env.NETSUITE_ACCOUNT_ID!,
+  consumerKey: process.env.NETSUITE_CONSUMER_KEY!,
+  consumerSecret: process.env.NETSUITE_CONSUMER_SECRET!,
+  tokenId: process.env.NETSUITE_TOKEN_ID!,
+  tokenSecret: process.env.NETSUITE_TOKEN_SECRET!,
+});
+
+const restClient = new NetSuiteRestClient({
   accountId: process.env.NETSUITE_ACCOUNT_ID!,
   consumerKey: process.env.NETSUITE_CONSUMER_KEY!,
   consumerSecret: process.env.NETSUITE_CONSUMER_SECRET!,
@@ -302,19 +311,173 @@ server.addTool({
   },
 });
 
+// Tool: Search Standard Records via REST API
+server.addTool({
+  name: 'search_records',
+  description: 'Search for standard NetSuite records (invoice, customer, salesorder, etc.) using REST API. Supports complex queries and filtering.',
+  parameters: z.object({
+    recordType: z.string().describe('The record type to search (e.g., "invoice", "customer", "salesorder", "purchaseorder", "item", "vendor", "employee")'),
+    query: z.string().optional().describe('Search query string (e.g., "trandate >= 2025-08-01 AND trandate <= 2025-08-31")'),
+    fields: z.array(z.string()).optional().describe('Specific fields to return (e.g., ["tranid", "trandate", "total", "entity"])'),
+    limit: z.number().optional().describe('Maximum number of results (default: 100)'),
+    offset: z.number().optional().describe('Pagination offset (default: 0)'),
+    orderBy: z.string().optional().describe('Sort order (e.g., "trandate DESC")'),
+  }),
+  execute: async (args) => {
+    try {
+      console.log(`Searching ${args.recordType} records via REST API...`);
+      const response = await restClient.search(args.recordType, {
+        q: args.query,
+        fields: args.fields,
+        limit: args.limit || 100,
+        offset: args.offset || 0,
+        orderBy: args.orderBy,
+      });
+      
+      console.log(`Search returned ${response.items?.length || 0} results`);
+      
+      return JSON.stringify({
+        success: true,
+        data: response.items || [],
+        count: response.items?.length || 0,
+        totalResults: response.totalResults,
+        hasMore: response.hasMore || false,
+        offset: response.offset || 0,
+      }, null, 2);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('REST API search failed:', errorMessage);
+      return JSON.stringify({
+        success: false,
+        error: errorMessage,
+      }, null, 2);
+    }
+  },
+});
+
+// Tool: Get Record by ID via REST API
+server.addTool({
+  name: 'get_record',
+  description: 'Get a specific NetSuite record by ID using REST API. Returns full record details.',
+  parameters: z.object({
+    recordType: z.string().describe('The record type (e.g., "invoice", "customer", "salesorder")'),
+    id: z.string().describe('The internal ID of the record'),
+    fields: z.array(z.string()).optional().describe('Specific fields to return'),
+    expand: z.array(z.string()).optional().describe('Related records to expand (e.g., ["entity", "items"])'),
+  }),
+  execute: async (args) => {
+    try {
+      console.log(`Getting ${args.recordType} record ${args.id} via REST API...`);
+      const record = await restClient.getRecord(args.recordType, args.id, {
+        fields: args.fields,
+        expand: args.expand,
+      });
+      
+      console.log(`Successfully retrieved ${args.recordType} ${args.id}`);
+      
+      return JSON.stringify({
+        success: true,
+        data: record,
+      }, null, 2);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('REST API get failed:', errorMessage);
+      return JSON.stringify({
+        success: false,
+        error: errorMessage,
+      }, null, 2);
+    }
+  },
+});
+
+// Tool: Get Record Type Metadata
+server.addTool({
+  name: 'get_record_metadata',
+  description: 'Get metadata (fields, relationships, etc.) for a NetSuite record type using REST API.',
+  parameters: z.object({
+    recordType: z.string().describe('The record type to get metadata for (e.g., "invoice", "customer")'),
+  }),
+  execute: async (args) => {
+    try {
+      console.log(`Getting metadata for ${args.recordType}...`);
+      const metadata = await restClient.getMetadata(args.recordType);
+      
+      console.log(`Successfully retrieved metadata for ${args.recordType}`);
+      
+      return JSON.stringify({
+        success: true,
+        data: metadata,
+      }, null, 2);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('REST API metadata failed:', errorMessage);
+      return JSON.stringify({
+        success: false,
+        error: errorMessage,
+      }, null, 2);
+    }
+  },
+});
+
+// Tool: Execute SuiteQL via REST API (alternative method)
+server.addTool({
+  name: 'execute_suiteql_rest',
+  description: 'Execute a SuiteQL query via REST API. This is an alternative to the SuiteQL endpoint and may have different permissions.',
+  parameters: z.object({
+    query: z.string().describe('The SuiteQL query to execute'),
+    limit: z.number().optional().describe('Maximum number of results (default: 100)'),
+    offset: z.number().optional().describe('Pagination offset (default: 0)'),
+  }),
+  execute: async (args) => {
+    try {
+      console.log(`Executing SuiteQL via REST: ${args.query.substring(0, 100)}...`);
+      const response = await restClient.executeSuiteQL(
+        args.query,
+        args.limit || 100,
+        args.offset || 0
+      );
+      
+      console.log(`Query returned ${response.items?.length || 0} results`);
+      
+      return JSON.stringify({
+        success: true,
+        data: response.items || response,
+        count: response.items?.length,
+        hasMore: response.hasMore,
+        totalResults: response.totalResults,
+      }, null, 2);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('SuiteQL via REST failed:', errorMessage);
+      return JSON.stringify({
+        success: false,
+        error: errorMessage,
+      }, null, 2);
+    }
+  },
+});
+
 console.log('='.repeat(60));
-console.log('NETSUITE SUITEQL MCP SERVER (LOCAL)');
+console.log('NETSUITE MCP SERVER - SUITEQL + REST API');
 console.log('='.repeat(60));
 console.log('Starting NetSuite MCP server with stdio transport...');
 console.log(`Account ID: ${process.env.NETSUITE_ACCOUNT_ID}`);
 console.log('');
 console.log('Available tools:');
+console.log('');
+console.log('SuiteQL Tools:');
 console.log('  - test_connection: Test NetSuite connection');
 console.log('  - discover_schema: Discover available tables');
 console.log('  - execute_suiteql_query: Execute SuiteQL queries');
+console.log('  - execute_suiteql_rest: Execute SuiteQL via REST API');
 console.log('  - get_custom_record_types: List custom record types');
 console.log('  - get_custom_fields: Get fields for a custom record');
 console.log('  - build_query: Helper to build SuiteQL queries');
+console.log('');
+console.log('REST API Tools (for standard records):');
+console.log('  - search_records: Search standard records (invoice, salesorder, etc.)');
+console.log('  - get_record: Get a specific record by ID');
+console.log('  - get_record_metadata: Get metadata for a record type');
 
 // Start with stdio transport for local use
 server.start({

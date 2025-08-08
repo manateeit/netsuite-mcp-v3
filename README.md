@@ -1,6 +1,6 @@
-# NetSuite SuiteQL MCP Server
+# NetSuite MCP Server - SuiteQL + REST API
 
-A local MCP (Model Context Protocol) server for executing SuiteQL queries against NetSuite using OAuth 1.0a authentication.
+A comprehensive MCP (Model Context Protocol) server for NetSuite that supports both SuiteQL queries and REST API access to standard records using OAuth 1.0a authentication.
 
 ## Setup
 
@@ -53,12 +53,19 @@ Use the same configuration format as above, adjusting for your client's config f
 
 ## Available Tools
 
+### SuiteQL Tools
 - **test_connection** - Test the connection to NetSuite
 - **discover_schema** - Discover available tables and custom record types
 - **execute_suiteql_query** - Execute a SuiteQL query with pagination support
+- **execute_suiteql_rest** - Execute SuiteQL via REST API (alternative method)
 - **get_custom_record_types** - List all custom record types
 - **get_custom_fields** - Get fields for a specific custom record type
 - **build_query** - Helper to build SuiteQL queries with proper syntax
+
+### REST API Tools (for Standard Records)
+- **search_records** - Search standard NetSuite records (invoice, customer, salesorder, etc.)
+- **get_record** - Get a specific record by ID with full details
+- **get_record_metadata** - Get metadata (fields, relationships) for a record type
 
 ## Testing
 
@@ -67,8 +74,9 @@ Run the test script to verify your setup:
 ./test-netsuite-local.sh
 ```
 
-## Example Queries
+## Example Usage
 
+### SuiteQL Queries
 ```sql
 -- Get all customers
 SELECT * FROM customer
@@ -78,10 +86,35 @@ SELECT id, companyname, email
 FROM customer 
 WHERE companyname LIKE '%Inc%'
 
--- Get sales orders
+-- Get sales orders (custom records)
 SELECT tranid, trandate, total 
 FROM transaction 
 WHERE type = 'SalesOrd'
+```
+
+### REST API Searches
+```javascript
+// Search for invoices in August 2025
+search_records({
+  recordType: "invoice",
+  query: "trandate >= 2025-08-01 AND trandate <= 2025-08-31",
+  fields: ["tranid", "trandate", "total", "entity"],
+  orderBy: "trandate DESC"
+})
+
+// Get a specific invoice by ID
+get_record({
+  recordType: "invoice",
+  id: "12345",
+  expand: ["entity", "items"]
+})
+
+// Search for customers
+search_records({
+  recordType: "customer",
+  query: "companyname LIKE '%Inc%'",
+  fields: ["companyname", "email", "phone"]
+})
 ```
 
 ## Project Structure
@@ -89,7 +122,8 @@ WHERE type = 'SalesOrd'
 ```
 ├── src/
 │   ├── netsuite-local-server.ts  # Main MCP server
-│   └── suiteql-client.ts         # NetSuite OAuth & API client
+│   ├── suiteql-client.ts         # NetSuite SuiteQL client
+│   └── rest-api-client.ts        # NetSuite REST API client
 ├── dist/                          # Compiled JavaScript
 ├── netsuite-claude-config.json   # Example config for MCP clients
 ├── test-netsuite-local.sh        # Test script
