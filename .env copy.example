@@ -1,0 +1,22 @@
+# NetSuite OAuth 1.0a Token-Based Authentication (TBA) Configuration
+# All fields are required for NetSuite SuiteQL API access
+
+# Your NetSuite Account ID (e.g., 123456 or 123456_SB1 for sandbox)
+# Found in: Setup > Company > Company Information
+NETSUITE_ACCOUNT_ID=your_account_id_here
+
+# OAuth Consumer Key from your NetSuite Integration Record
+# Found in: Setup > Integration > Manage Integrations > [Your Integration]
+NETSUITE_CONSUMER_KEY=your_consumer_key_here
+
+# OAuth Consumer Secret from your NetSuite Integration Record
+# Found in: Setup > Integration > Manage Integrations > [Your Integration]
+NETSUITE_CONSUMER_SECRET=your_consumer_secret_here
+
+# Token ID from your Access Token
+# Generated in: Setup > Users/Roles > Access Tokens > New
+NETSUITE_TOKEN_ID=your_token_id_here
+
+# Token Secret from your Access Token
+# Generated in: Setup > Users/Roles > Access Tokens > New
+NETSUITE_TOKEN_SECRET=your_token_secret_here

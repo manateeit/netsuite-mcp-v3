@@ -82,6 +82,13 @@ export class NetSuiteRestClient {
       );
 
       const authHeader = this.oauth.toHeader(oauthData);
+      
+      // Add realm to authorization header (like SuiteQL client)
+      authHeader.Authorization = authHeader.Authorization.replace(
+        'OAuth ',
+        `OAuth realm="${this.accountId.toUpperCase()}", `
+      );
+      
       Object.keys(authHeader).forEach(key => {
         config.headers.set(key, (authHeader as any)[key]);
       });

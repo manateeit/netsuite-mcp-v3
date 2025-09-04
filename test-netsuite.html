@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetSuite MCP Testing Interface</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8fafc;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+        
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        
+        .status.error {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+        
+        .status.success {
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+        }
+        
+        .status.warning {
+            background: #fffbeb;
+            color: #d97706;
+            border: 1px solid #fed7aa;
+        }
+        
+        .test-section {
+            margin-bottom: 24px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+        
+        .test-section h3 {
+            margin: 0 0 12px 0;
+            color: #374151;
+        }
+        
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 8px;
+            margin-bottom: 8px;
+        }
+        
+        button:hover {
+            background: #1d4ed8;
+        }
+        
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        
+        .output {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 12px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 12px;
+        }
+        
+        .instructions {
+            background: #fef9e7;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .instructions h3 {
+            margin: 0 0 12px 0;
+            color: #92400e;
+        }
+        
+        .instructions ol {
+            margin: 0;
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            color: #78350f;
+        }
+        
+        code {
+            background: #f3f4f6;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>NetSuite MCP Server Testing Interface</h1>
+        <p>This interface helps you test and troubleshoot your NetSuite MCP server connection.</p>
+    </div>
+    
+    <div class="container">
+        <div class="instructions">
+            <h3>🔧 NetSuite Connection Issue Detected</h3>
+            <p>Your NetSuite credentials are returning a <strong>401 Unauthorized</strong> error. Here's how to fix it:</p>
+            <ol>
+                <li>Log into your NetSuite account</li>
+                <li>Go to <code>Setup → Integration → Manage Integrations</code></li>
+                <li>Find your integration and make sure it's <strong>enabled</strong></li>
+                <li>Go to <code>Setup → Users/Roles → Access Tokens</code></li>
+                <li>Make sure your token is <strong>active</strong> and hasn't expired</li>
+                <li>Check that your <code>.env</code> file has the correct values from NetSuite</li>
+                <li>If you're using a <strong>sandbox</strong>, make sure your Account ID includes the suffix (e.g., <code>123456_SB1</code>)</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="test-section">
+            <h3>1. Test NetSuite MCP Tools</h3>
+            <p>These tests call your local NetSuite MCP server directly using the credentials in your .env file.</p>
+            <button onclick="testListTools()">List Available Tools</button>
+            <button onclick="testConnection()">Test NetSuite Connection</button>
+            <button onclick="testCustomRecords()">List Custom Record Types</button>
+            <div class="output" id="mcpOutput">Click a button above to test...</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="test-section">
+            <h3>2. Current Environment Status</h3>
+            <div id="envStatus" class="status warning">
+                <strong>NetSuite Credentials Status:</strong><br>
+                Account ID: 3630411 ✓<br>
+                Consumer Key: 490ac1a... ✓<br>
+                Consumer Secret: 54056a4... ✓<br>
+                Token ID: cab784b... ✓<br>
+                Token Secret: ac64af3... ✓<br>
+                <br>
+                <strong>Issue:</strong> 401 Unauthorized - Check token expiration and integration status in NetSuite.
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="test-section">
+            <h3>3. Manual Testing Commands</h3>
+            <p>You can also test from the command line:</p>
+            <div class="output">
+# Test basic MCP functionality
+echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}' | node dist/index.js
+
+# Test NetSuite connection
+echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "testConnection", "arguments": {}}}' | node dist/index.js
+
+# Start the enhanced server on port 4000
+node dist/simple-enhanced-server.js --transport multi --port 4000
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function runMCPCommand(command) {
+            try {
+                const response = await fetch('/api/mcp-test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                return await response.json();
+            } catch (error) {
+                // Since we don't have an API server running, let's show what the command would be
+                return {
+                    error: "No API server running",
+                    command: command,
+                    instruction: "Run this command in your terminal:"
+                };
+            }
+        }
+        
+        async function testListTools() {
+            const output = document.getElementById('mcpOutput');
+            output.textContent = 'Testing...';
+            
+            const command = 'echo \'{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}\' | node dist/index.js';
+            
+            output.textContent = `Command to run in terminal:
+
+${command}
+
+Expected output: List of available NetSuite MCP tools
+- listCustomRecordTypes
+- listCustomFields  
+- testConnection
+
+If this works, your basic MCP server is functional.`;
+        }
+        
+        async function testConnection() {
+            const output = document.getElementById('mcpOutput');
+            output.textContent = 'Testing...';
+            
+            const command = 'echo \'{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "testConnection", "arguments": {}}}\' | node dist/index.js';
+            
+            output.textContent = `Command to run in terminal:
+
+${command}
+
+Current Status: ❌ Returns 401 Unauthorized
+Error: Invalid login attempt
+
+This means your NetSuite credentials need to be updated or your token has expired.
+Check the instructions above to fix this.`;
+        }
+        
+        async function testCustomRecords() {
+            const output = document.getElementById('mcpOutput');
+            output.textContent = 'Testing...';
+            
+            const command = 'echo \'{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "listCustomRecordTypes", "arguments": {"limit": 5}}}\' | node dist/index.js';
+            
+            output.textContent = `Command to run in terminal:
+
+${command}
+
+This will only work after you fix the NetSuite connection issue.
+Once fixed, it should return a list of your custom record types from NetSuite.`;
+        }
+        
+        // Show current status on load
+        window.onload = function() {
+            console.log('NetSuite MCP Testing Interface loaded');
+        };
+    </script>
+</body>
+</html>

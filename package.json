@@ -17,6 +17,8 @@
     "start:custom": "node dist/server-custom-sse.js",
     "start:stdio": "node dist/index.js",
     "start:mcp": "node start_wrapper.js",
+    "start:chatbot": "npx tsx chatbot-server.js",
+    "dev:chatbot": "npx tsx watch chatbot-server.js",
     "test": "npm run build && node scripts/health-check.js",
     "test:unit": "jest",
     "test:health": "node scripts/health-check.js",
@@ -39,10 +41,11 @@
     "crypto": "^1.0.1",
     "dotenv": "^16.3.1",
     "eventsource": "^4.0.0",
-    "express": "^4.18.2",
+    "express": "^4.21.2",
     "fastmcp": "^3.14.1",
     "node-fetch": "^3.3.2",
     "oauth-1.0a": "^2.2.6",
+    "socket.io": "^4.8.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {

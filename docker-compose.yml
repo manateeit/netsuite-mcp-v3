@@ -1,0 +1,219 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: netsuite-mcp-db
+    environment:
+      POSTGRES_USER: netsuite_user
+      POSTGRES_PASSWORD: netsuite_password
+      POSTGRES_DB: netsuite_chatbot
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/database.sql:/docker-entrypoint-initdb.d/01-init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netsuite_user -d netsuite_chatbot"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - netsuite-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: netsuite-mcp-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - netsuite-network
+
+  # NetSuite MCP Server (Multi-transport)
+  netsuite-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: multi-transport
+    container_name: netsuite-mcp-server
+    environment:
+      NODE_ENV: production
+      TRANSPORT_MODE: multi
+      
+      # NetSuite Credentials (set these in .env file)
+      NETSUITE_ACCOUNT_ID: ${NETSUITE_ACCOUNT_ID}
+      NETSUITE_CONSUMER_KEY: ${NETSUITE_CONSUMER_KEY}
+      NETSUITE_CONSUMER_SECRET: ${NETSUITE_CONSUMER_SECRET}
+      NETSUITE_TOKEN_ID: ${NETSUITE_TOKEN_ID}
+      NETSUITE_TOKEN_SECRET: ${NETSUITE_TOKEN_SECRET}
+      
+      # Database Configuration
+      DATABASE_URL: postgresql://netsuite_user:netsuite_password@postgres:5432/netsuite_chatbot
+      
+      # Redis Configuration
+      REDIS_URL: redis://redis:6379/0
+      
+      # Security
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-in-production}
+      API_KEY: ${API_KEY:-dev-api-key}
+      
+      # Server Configuration
+      HTTP_PORT: 3000
+      WEBSOCKET_PORT: 3001
+      MCP_PORT: 8080
+      
+    ports:
+      - "3000:3000"  # HTTP API
+      - "3001:3001"  # WebSocket
+      - "8080:8080"  # MCP HTTP
+    volumes:
+      - ./logs:/app/logs
+      - ./config:/app/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - netsuite-network
+
+  # NetSuite MCP Server (HTTP Only) - Alternative service
+  netsuite-mcp-http:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: http-only
+    container_name: netsuite-mcp-http
+    environment:
+      NODE_ENV: production
+      TRANSPORT_MODE: http
+      NETSUITE_ACCOUNT_ID: ${NETSUITE_ACCOUNT_ID}
+      NETSUITE_CONSUMER_KEY: ${NETSUITE_CONSUMER_KEY}
+      NETSUITE_CONSUMER_SECRET: ${NETSUITE_CONSUMER_SECRET}
+      NETSUITE_TOKEN_ID: ${NETSUITE_TOKEN_ID}
+      NETSUITE_TOKEN_SECRET: ${NETSUITE_TOKEN_SECRET}
+      DATABASE_URL: postgresql://netsuite_user:netsuite_password@postgres:5432/netsuite_chatbot
+      REDIS_URL: redis://redis:6379/0
+      HTTP_PORT: 3000
+    ports:
+      - "3002:3000"  # Different port to avoid conflict
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - http-only
+    networks:
+      - netsuite-network
+
+  # NetSuite MCP Server (WebSocket Only) - Alternative service
+  netsuite-mcp-ws:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: websocket-only
+    container_name: netsuite-mcp-ws
+    environment:
+      NODE_ENV: production
+      TRANSPORT_MODE: websocket
+      NETSUITE_ACCOUNT_ID: ${NETSUITE_ACCOUNT_ID}
+      NETSUITE_CONSUMER_KEY: ${NETSUITE_CONSUMER_KEY}
+      NETSUITE_CONSUMER_SECRET: ${NETSUITE_CONSUMER_SECRET}
+      NETSUITE_TOKEN_ID: ${NETSUITE_TOKEN_ID}
+      NETSUITE_TOKEN_SECRET: ${NETSUITE_TOKEN_SECRET}
+      DATABASE_URL: postgresql://netsuite_user:netsuite_password@postgres:5432/netsuite_chatbot
+      REDIS_URL: redis://redis:6379/0
+      WEBSOCKET_PORT: 3001
+    ports:
+      - "3003:3001"  # Different port to avoid conflict
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - websocket-only
+    networks:
+      - netsuite-network
+
+  # Development Service
+  netsuite-mcp-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: netsuite-mcp-dev
+    environment:
+      NODE_ENV: development
+      DISABLE_AUTH: true
+      NETSUITE_ACCOUNT_ID: ${NETSUITE_ACCOUNT_ID:-test-account}
+      NETSUITE_CONSUMER_KEY: ${NETSUITE_CONSUMER_KEY:-test-key}
+      NETSUITE_CONSUMER_SECRET: ${NETSUITE_CONSUMER_SECRET:-test-secret}
+      NETSUITE_TOKEN_ID: ${NETSUITE_TOKEN_ID:-test-token}
+      NETSUITE_TOKEN_SECRET: ${NETSUITE_TOKEN_SECRET:-test-token-secret}
+      DATABASE_URL: postgresql://netsuite_user:netsuite_password@postgres:5432/netsuite_chatbot
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "3004:3000"  # Development port
+      - "3005:3001"  # WebSocket development port
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - dev
+    networks:
+      - netsuite-network
+
+  # NGINX Reverse Proxy (Optional)
+  nginx:
+    image: nginx:alpine
+    container_name: netsuite-mcp-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - netsuite-mcp
+    profiles:
+      - nginx
+    networks:
+      - netsuite-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  netsuite-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
